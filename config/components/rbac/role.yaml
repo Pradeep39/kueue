@@ -436,6 +436,7 @@ rules:
   - list
   - watch
 - apiGroups:
+  - spark.apache.org
   - sparkoperator.k8s.io
   resources:
   - sparkapplications
