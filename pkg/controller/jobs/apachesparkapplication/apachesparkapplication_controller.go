@@ -145,20 +145,27 @@ var (
 	_ jobframework.ElasticWorkloadNameProvider = (*SparkApplication)(nil)
 )
 
-// GetWorkloadNameExtraPart folds the attempt and the highest executor ID into the elastic
-// workload-slice name. The Spark driver scales executors without bumping metadata.generation;
-// without this the slice name would key on that generation alone, so a second scale-up would
-// recompute an already-existing slice name and fail to mint its replacement. Spark never reuses
-// an executor ID within an attempt, so status.maxExecutorId grows with every scale-up and not on
-// a scale-down, and unlike the size of status.executorState it keeps growing beyond the
-// operator's tracking cap and with the executor states off. An operator which does not record
-// it falls back to that size, which also only grows within an attempt.
+// GetWorkloadNameExtraPart implements jobframework.ElasticWorkloadNameProvider:
+// <generation>_<restart counter>_<executor sequence>, like the built-in Kubeflow SparkApplication
+// integration's <generation>_<submission attempts>_<maxExecutorId>. The Spark driver scales
+// executors without bumping metadata.generation, so the executor sequence makes every scale-up's
+// slice name new: Spark never reuses an executor ID within an attempt, so status.maxExecutorId
+// grows with every scale-up and not on a scale-down, and unlike the size of status.executorState it
+// keeps growing beyond the operator's tracking cap and with the executor states off. The restart
+// counter keeps a restarted attempt, whose executor IDs start over, from reusing an earlier
+// attempt's names.
+//
+// Both parts are 0 until the operator reports them, so the first slice keeps its name across the
+// operator's first status update. Had the name changed then, a reconcile that does not see the
+// first slice in its cache yet would create a second one under the new name instead of failing
+// with AlreadyExists, leaving the executors with one slice chain's name and the admitted slices
+// in another, where the elastic job ungater does not find them.
 func (j *SparkApplication) GetWorkloadNameExtraPart() string {
-	extra := strconv.FormatInt(j.GetGeneration(), 10)
+	var restart int64
 	if a := j.Status.CurrentAttemptSummary; a != nil && a.AttemptInfo != nil {
-		extra += fmt.Sprintf("_%d_%d", a.AttemptInfo.ID, j.executorSequence())
+		restart = a.AttemptInfo.RestartCounter
 	}
-	return extra
+	return fmt.Sprintf("%d_%d_%d", j.GetGeneration(), restart, j.executorSequence())
 }
 
 // executorSequence returns status.maxExecutorId, or the number of tracked executors from an

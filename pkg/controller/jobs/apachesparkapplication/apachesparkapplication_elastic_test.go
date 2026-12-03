@@ -328,12 +328,15 @@ func TestNumExecutors(t *testing.T) {
 func TestGetWorkloadNameExtraPart(t *testing.T) {
 	job := elasticAppWithState(daSpec(nil), sparkv1.Submitted, nil)
 	job.Generation = 2
-	if got, want := job.GetWorkloadNameExtraPart(), "2"; got != want {
-		t.Errorf("before the first attempt: GetWorkloadNameExtraPart() = %q, want %q", got, want)
+	before := job.GetWorkloadNameExtraPart()
+	if want := "2_0_0"; before != want {
+		t.Errorf("before the first attempt: GetWorkloadNameExtraPart() = %q, want %q", before, want)
 	}
+	// The operator reports the first attempt: the first slice's name must not change, or a
+	// reconcile with a stale cache creates a second first slice
 	job.Status.CurrentAttemptSummary = &sparkv1.ApplicationAttemptSummary{AttemptInfo: &sparkv1.AttemptInfo{ID: 0}}
-	if got, want := job.GetWorkloadNameExtraPart(), "2_0_0"; got != want {
-		t.Errorf("first attempt, no executors: GetWorkloadNameExtraPart() = %q, want %q", got, want)
+	if got := job.GetWorkloadNameExtraPart(); got != before {
+		t.Errorf("first attempt, no executors: GetWorkloadNameExtraPart() = %q, want %q unchanged", got, before)
 	}
 	// Every scale-up adds an entry, so the name never repeats within an attempt, even when
 	// the driver later shrinks back to an earlier count.
@@ -347,7 +350,8 @@ func TestGetWorkloadNameExtraPart(t *testing.T) {
 	if got, want := job.GetWorkloadNameExtraPart(), "2_0_1200"; got != want {
 		t.Errorf("maxExecutorId set: GetWorkloadNameExtraPart() = %q, want %q", got, want)
 	}
-	job.Status.CurrentAttemptSummary.AttemptInfo.ID = 1
+	// A restarted attempt starts its executors over: the restart counter keeps its names new
+	job.Status.CurrentAttemptSummary.AttemptInfo = &sparkv1.AttemptInfo{ID: 1, RestartCounter: 1}
 	job.Status.ExecutorState = nil
 	job.Status.MaxExecutorID = nil
 	if got, want := job.GetWorkloadNameExtraPart(), "2_1_0"; got != want {

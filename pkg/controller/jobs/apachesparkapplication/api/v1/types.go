@@ -218,6 +218,10 @@ type ApplicationAttemptSummary struct {
 // AttemptInfo identifies an application attempt.
 type AttemptInfo struct {
 	ID int64 `json:"id,omitempty"`
+
+	// RestartCounter is the number of times the operator restarted the application: 0 for its
+	// first attempt.
+	RestartCounter int64 `json:"restartCounter,omitempty"`
 }
 
 // ExecutorState mirrors org.apache.spark.k8s.operator.status.ExecutorState.
