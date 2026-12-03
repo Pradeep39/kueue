@@ -241,13 +241,6 @@ func (j *SparkApplication) terminalOutcome() sparkv1.ApplicationStateSummary {
 	return outcome
 }
 
-// PodsReady reports whether the application acquired the executors it asked for. The
-// operator only advances to RunningHealthy or RunningWithPartialCapacity once at least
-// minExecutors are ready, so the state machine is a sufficient signal here.
-func (j *SparkApplication) PodsReady(context.Context, client.Client, ...jobframework.PodsReadyOption) bool {
-	return slices.Contains(healthyStates, j.Status.CurrentState.CurrentStateSummary)
-}
-
 func (j *SparkApplication) PodLabelSelector() string {
 	return fmt.Sprintf("%s=%s", appNameLabel, j.Name)
 }
