@@ -33,6 +33,7 @@ import (
 	qcache "sigs.k8s.io/kueue/pkg/cache/queue"
 	schdcache "sigs.k8s.io/kueue/pkg/cache/scheduler"
 	"sigs.k8s.io/kueue/pkg/controller/jobframework"
+	jobframeworktas "sigs.k8s.io/kueue/pkg/controller/jobframework/tas"
 	sparkv1 "sigs.k8s.io/kueue/pkg/controller/jobs/apachesparkapplication/api/v1"
 	"sigs.k8s.io/kueue/pkg/features"
 	utilpod "sigs.k8s.io/kueue/pkg/util/pod"
@@ -97,11 +98,15 @@ func (w *SparkApplicationWebhook) Default(ctx context.Context, obj *sparkv1.Spar
 	if err := w.integrationManager.ApplyDefaultLocalQueue(ctx, w.client, job.Object(), w.queues.DefaultLocalQueueExist, w.managedJobsNamespaceSelector); err != nil {
 		return err
 	}
-	w.integrationManager.ApplyDefaultWorkloadPriorityClass(ctx, w.client, job.Object(), w.managedJobsNamespaceSelector)
+	if err := w.integrationManager.ApplyDefaultWorkloadPriorityClass(ctx, w.client, job.Object(), w.managedJobsNamespaceSelector); err != nil {
+		return err
+	}
 	if err := w.integrationManager.ApplyDefaultForSuspend(ctx, job, w.client, w.manageJobsWithoutQueueName, w.managedJobsNamespaceSelector); err != nil {
 		return err
 	}
-	jobframework.ApplyDefaultForManagedBy(job, w.queues, w.cache, log)
+	if err := jobframework.ApplyDefaultForManagedBy(ctx, job, w.cache, w.client, w.managedJobsNamespaceSelector, log); err != nil {
+		return err
+	}
 
 	if isAnElasticJob(obj) {
 		// Ensure the scheduling gate is present in the executor pod template. The operator
@@ -213,8 +218,8 @@ func (w *SparkApplicationWebhook) validateTopologyRequest(ctx context.Context, j
 			executorSpecPath: kueue.NewPodSetReference(executorPodSetName),
 		} {
 			ps := podset.FindPodSetByName(podSets, name)
-			allErrs = append(allErrs, jobframework.ValidateTASPodSetRequest(path, &ps.Template.ObjectMeta)...)
-			allErrs = append(allErrs, jobframework.ValidateSliceSizeAnnotationUpperBound(path, &ps.Template.ObjectMeta, ps)...)
+			allErrs = append(allErrs, jobframeworktas.ValidateTASPodSetRequest(path, &ps.Template.ObjectMeta)...)
+			allErrs = append(allErrs, jobframeworktas.ValidateSliceSizeAnnotationUpperBound(path, &ps.Template.ObjectMeta, ps)...)
 		}
 	}
 

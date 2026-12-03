@@ -33,6 +33,7 @@ import (
 
 	kueue "sigs.k8s.io/kueue/apis/kueue/v1beta2"
 	"sigs.k8s.io/kueue/pkg/controller/jobframework"
+	jobframeworktas "sigs.k8s.io/kueue/pkg/controller/jobframework/tas"
 	sparkv1 "sigs.k8s.io/kueue/pkg/controller/jobs/apachesparkapplication/api/v1"
 	"sigs.k8s.io/kueue/pkg/features"
 	"sigs.k8s.io/kueue/pkg/podset"
@@ -236,7 +237,7 @@ func (j *SparkApplication) terminalOutcome() sparkv1.ApplicationStateSummary {
 // PodsReady reports whether the application acquired the executors it asked for. The
 // operator only advances to RunningHealthy or RunningWithPartialCapacity once at least
 // minExecutors are ready, so the state machine is a sufficient signal here.
-func (j *SparkApplication) PodsReady(context.Context, client.Client) bool {
+func (j *SparkApplication) PodsReady(context.Context, client.Client, ...jobframework.PodsReadyOption) bool {
 	return slices.Contains(healthyStates, j.Status.CurrentState.CurrentStateSummary)
 }
 
@@ -269,7 +270,7 @@ func (j *SparkApplication) PodSets(context.Context, client.Client) ([]kueue.PodS
 			Count:    def.count,
 		}
 		if features.Enabled(features.TopologyAwareScheduling) {
-			topologyRequest, err := jobframework.NewPodSetTopologyRequest(&template.ObjectMeta).Build()
+			topologyRequest, err := jobframeworktas.NewPodSetTopologyRequest(&template.ObjectMeta).Build()
 			if err != nil {
 				return nil, err
 			}
