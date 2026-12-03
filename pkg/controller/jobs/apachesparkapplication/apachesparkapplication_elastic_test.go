@@ -547,3 +547,20 @@ func TestStopJobAndReadmitPatchesPassElasticValidation(t *testing.T) {
 		}
 	})
 }
+
+func TestDynamicAllocationEnabled(t *testing.T) {
+	// As Spark's toBoolean: only "true", ignoring case and surrounding whitespace.
+	for value, want := range map[string]bool{
+		"true": true, "TRUE": true, " True ": true,
+		"false": false, "1": false, "t": false, "T": false, "yes": false, "": false,
+	} {
+		t.Run(value, func(t *testing.T) {
+			job := &SparkApplication{SparkApplication: &sparkv1.SparkApplication{
+				Spec: sparkv1.ApplicationSpec{SparkConf: map[string]string{"spark.dynamicAllocation.enabled": value}},
+			}}
+			if got := job.dynamicAllocationEnabled(); got != want {
+				t.Errorf("dynamicAllocationEnabled() with %q = %v, want %v", value, got, want)
+			}
+		})
+	}
+}

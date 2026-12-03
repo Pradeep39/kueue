@@ -270,10 +270,11 @@ func isMemoryUnit(c byte) bool {
 	}
 }
 
-// dynamicAllocationEnabled reports whether Spark's Dynamic Allocation is on.
+// dynamicAllocationEnabled reports whether Spark's Dynamic Allocation is on: as Spark's
+// toBoolean, only "true", ignoring case and surrounding whitespace. strconv.ParseBool would also
+// take 1, t and T, which Spark does not.
 func (j *SparkApplication) dynamicAllocationEnabled() bool {
-	enabled, _ := strconv.ParseBool(j.Spec.SparkConf["spark.dynamicAllocation.enabled"])
-	return enabled
+	return strings.EqualFold(strings.TrimSpace(j.Spec.SparkConf["spark.dynamicAllocation.enabled"]), "true")
 }
 
 // staticExecutorCount returns the executor count declared in the spec, preferring the raw
